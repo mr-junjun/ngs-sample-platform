@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>肿瘤基因检测报告 - <%= sample_info[:sample_id] %></title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: "Microsoft YaHei", SimSun, sans-serif; font-size: 12pt; line-height: 1.6; color: #333; padding: 20px; }
+    
+    .header { text-align: center; border-bottom: 3px solid #2c5282; padding-bottom: 20px; margin-bottom: 30px; }
+    .header h1 { font-size: 24pt; color: #2c5282; margin-bottom: 10px; }
+    .header .report-id { color: #666; font-size: 14pt; }
+    
+    .section { margin-bottom: 30px; }
+    .section h2 { font-size: 16pt; color: #2c5282; border-left: 4px solid #2c5282; padding-left: 10px; margin-bottom: 15px; }
+    .section h3 { font-size: 14pt; color: #333; margin: 15px 0 10px; }
+    
+    .info-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+    .info-table th, .info-table td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    .info-table th { background: #f7fafc; width: 150px; font-weight: 600; }
+    
+    .variant-table { width: 100%; border-collapse: collapse; }
+    .variant-table th, .variant-table td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+    .variant-table th { background: #2c5282; color: white; font-weight: 600; }
+    .variant-table tr:nth-child(even) { background: #f7fafc; }
+    
+    .tier-i { background: #c6f6d5 !important; }
+    .tier-ii { background: #fef3c7 !important; }
+    .tier-iii { background: #e2e8f0 !important; }
+    
+    .interpretation { border: 1px solid #e2e8f0; padding: 15px; margin-bottom: 15px; border-radius: 5px; }
+    .interpretation h4 { color: #2c5282; margin-bottom: 10px; }
+    .interpretation .tier-badge { display: inline-block; padding: 3px 10px; border-radius: 3px; font-weight: bold; margin-right: 10px; }
+    .interpretation .tier-I { background: #48bb78; color: white; }
+    .interpretation .tier-II { background: #ecc94b; color: #333; }
+    
+    .treatment-list { margin-left: 20px; }
+    .treatment-list li { margin-bottom: 5px; }
+    
+    .qc-table th, .qc-table td { width: 50%; }
+    
+    .footer { margin-top: 40px; border-top: 1px solid #ddd; padding-top: 20px; text-align: center; color: #666; }
+    .signature { margin-top: 30px; display: flex; justify-content: space-between; }
+    .signature-box { text-align: center; width: 200px; }
+    .signature-line { border-bottom: 1px solid #333; margin: 10px 0 5px; height: 30px; }
+    
+    .note { background: #fef3c7; padding: 10px; border-radius: 5px; font-size: 11pt; margin: 15px 0; }
+    
+    @media print {
+      body { padding: 0; }
+      .section { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>肿瘤基因检测报告</h1>
+  <div class="report-id">报告编号: <%= sample_info[:sample_id] %> | 报告日期: <%= report_date %></div>
+</div>
+
+<!-- 第一部分：样本信息 -->
+<div class="section">
+  <h2>一、样本信息</h2>
+  <table class="info-table">
+    <tr><th>患者姓名</th><td><%= sample_info[:patient_name] %></td><th>病历号</th><td><%= sample_info[:patient_id] %></td></tr>
+    <tr><th>性别/年龄</th><td><%= sample_info[:gender] %> / <%= sample_info[:age] %>岁</td><th>样本类型</th><td><%= sample_info[:sample_type] %></td></tr>
+    <tr><th>肿瘤类型</th><td><%= sample_info[:cancer_type] %></td><th>肿瘤亚型</th><td><%= sample_info[:cancer_subtype] || '-' %></td></tr>
+    <tr><th>检测Panel</th><td><%= sample_info[:panel_name] %></td><th>测序日期</th><td><%= sample_info[:sequencing_date] %></td></tr>
+    <tr><th>检测机构</th><td colspan="3"><%= laboratory %></td></tr>
+  </table>
+</div>
+
+<!-- 第二部分：检测结果摘要 -->
+<div class="section">
+  <h2>二、检测结果摘要</h2>
+  <% if variants.any? %>
+  <table class="variant-table">
+    <tr>
+      <th>序号</th>
+      <th>基因</th>
+      <th>变异</th>
+      <th>类型</th>
+      <th>VAF/拷贝数</th>
+      <th>分级</th>
+      <th>临床意义</th>
+    </tr>
+    <% variants.each_with_index do |variant, idx| %>
+    <tr class="<%= variant[:tier]&.downcase&.gsub(' ', '-') %>">
+      <td><%= idx + 1 %></td>
+      <td><strong><%= variant[:gene] %></strong></td>
+      <td><%= variant[:variant_name] %></td>
+      <td><%= variant[:variant_type].upcase %></td>
+      <td>
+        <% if variant[:vaf] %><%= variant[:vaf] %>%
+        <% elsif variant[:copy_number] %>x<%= variant[:copy_number] %>
+        <% else %>-
+        <% end %>
+      </td>
+      <td><strong><%= variant[:tier] || '待定' %></strong></td>
+      <td><%= variant[:significance] || '-' %></td>
+    </tr>
+    <% end %>
+  </table>
+  <% else %>
+  <p class="note">本次检测范围内，未发现明确的肿瘤驱动基因变异。</p>
+  <% end %>
+</div>
+
+<!-- 第三部分：变异详细解读 -->
+<div class="section">
+  <h2>三、变异详细解读</h2>
+  <% interpretations.each do |interp| %>
+  <div class="interpretation">
+    <h4>
+      <span class="tier-badge tier-<%= interp[:tier]&.gsub(' ', '-') %>"><%= interp[:tier] %></span>
+      <%= interp[:gene] %> <%= interp[:variant_name] %>
+    </h4>
+    
+    <p><strong>临床意义：</strong><%= interp[:clinical_significance] %></p>
+    
+    <p><strong>临床解读：</strong><%= interp[:clinical_interpretation] %></p>
+    
+    <% if interp[:treatment_recommendations]&.any? %>
+    <h3 style="margin-top: 15px;">治疗建议</h3>
+    <ul class="treatment-list">
+      <% interp[:treatment_recommendations].each do |rec| %>
+      <li><strong><%= rec[:drug] %></strong> (<%= rec[:approval_status] %>) - <%= rec[:indication] %></li>
+      <% end %>
+    </ul>
+    <% end %>
+    
+    <p style="color: #666; font-size: 10pt; margin-top: 10px;">
+      <strong>证据来源：</strong><%= interp[:evidence_sources] %>
+    </p>
+  </div>
+  <% end %>
+</div>
+
+<!-- 第四部分：质控信息 -->
+<div class="section">
+  <h2>四、质控信息</h2>
+  <table class="info-table qc-table">
+    <tr><th>平均测序深度</th><td><%= qc_result[:sequencing_depth] %></td></tr>
+    <tr><th>目标区域覆盖率</th><td><%= qc_result[:coverage_rate] %> @ 100×</td></tr>
+    <tr><th>内参质控</th><td><%= qc_result[:internal_control] %></td></tr>
+  </table>
+</div>
+
+<!-- 第五部分：方法学说明 -->
+<div class="section">
+  <h2>五、方法学说明</h2>
+  <div class="note">
+    <p>本检测采用靶向二代测序技术（NGS），对肿瘤相关基因进行检测。</p>
+    <ul style="margin: 10px 0 0 20px;">
+      <li>检测范围：SNV、Indel、CNV、基因融合</li>
+      <li>最低检出限：VAF ≥ 5%</li>
+      <li>参考基因组：GRCh38</li>
+      <li>变异解读标准：AMP/ASCO/CAP 2017</li>
+    </ul>
+    <p style="margin-top: 10px;"><strong>重要提示：</strong>本报告结果仅供临床参考，需结合临床病史、病理诊断等信息综合判断。</p>
+  </div>
+</div>
+
+<!-- 签名部分 -->
+<div class="footer">
+  <div class="signature">
+    <div class="signature-box">
+      <div class="signature-line"></div>
+      <p>主检医师</p>
+    </div>
+    <div class="signature-box">
+      <div class="signature-line"></div>
+      <p>审核医师</p>
+    </div>
+    <div class="signature-box">
+      <div class="signature-line"></div>
+      <p>签发日期</p>
+    </div>
+  </div>
+  
+  <p style="margin-top: 30px; font-size: 10pt;">
+    声明：本报告仅供临床参考，不作为唯一诊断依据。如有疑问，请咨询检测机构。
+  </p>
+</div>
+
+</body>
+</html>
